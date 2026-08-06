@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinic Schedule Generator</title>
+    <style>
+        :root {
+            --primary-color: #1a365d;
+            --accent-color: #2b6cb0;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #1e293b;
+            --border-color: #cbd5e1;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; }
+        .container { max-width: 950px; margin: 0 auto; }
+
+        /* Login Screen Overlay */
+        #login-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .login-card {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 380px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        .login-card h3 { margin-top: 0; color: var(--primary-color); }
+        .login-card input { margin-bottom: 12px; padding: 10px; width: 100%; border: 1px solid var(--border-color); border-radius: 6px; }
+
+        .form-card {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            margin-bottom: 30px;
+            border: 1px solid var(--border-color);
+        }
+
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 8px;
+            margin-bottom: 20px;
+        }
+
+        .app-header h2 { margin: 0; color: var(--primary-color); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; color: #475569; }
+        
+        input[type="date"], input[type="text"], select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 14px;
+            background-color: white;
+        }
+
+        .doctor-row {
+            display: grid;
+            grid-template-columns: 2fr 2fr 2fr 2fr 40px;
+            gap: 10px;
+            align-items: start;
+            margin-bottom: 12px;
+            background: #f1f5f9;
+            padding: 12px;
+            border-radius: 6px;
+        }
+
+        .checkbox-group {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 6px 10px;
+            max-height: 100px;
+            overflow-y: auto;
+            font-size: 13px;
+        }
+
+        .checkbox-group label {
+            display: inline-block;
+            font-weight: normal;
+            margin-right: 10px;
+            margin-bottom: 2px;
+            cursor: pointer;
+        }
+
+        .btn {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+
+        .btn:hover { background: var(--primary-color); }
+        .btn-add { background: #22c55e; margin-bottom: 15px; }
+        .btn-add:hover { background: #16a34a; }
+        .btn-danger { background: #ef4444; padding: 8px 12px; font-size: 16px; line-height: 1; border-radius: 6px; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-generate { background: var(--primary-color); width: 100%; padding: 14px; font-size: 16px; }
+        .btn-logout { background: #64748b; padding: 6px 12px; font-size: 12px; }
+
+        /* Output View Styles */
+        #output-container {
+            display: none;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .doc-header {
+            background-color: #1a365d !important;
+            color: white !important;
+            padding: 20px;
+            border-radius: 6px;
+            text-align: center;
+            margin-bottom: 20px;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .doc-header h1 { margin: 0; font-size: 22pt; letter-spacing: 1px; text-transform: uppercase; color: white !important; }
+        .doc-header .doc-date { margin-top: 6px; font-size: 12pt; color: #cbd5e1 !important; }
+
+        table.schedule-table { width: 100%; border-collapse: collapse; margin-bottom: 25px; }
+        table.schedule-table th { 
+            background-color: #2b6cb0 !important; 
+            color: white !important; 
+            padding: 12px; 
+            text-align: left; 
+            text-transform: uppercase; 
+            font-size: 11px; 
+            letter-spacing: 0.5px;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        table.schedule-table td { padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+        table.schedule-table tr:nth-child(even) { 
+            background-color: #f8fafc !important; 
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .break-row-bg { 
+            background-color: #fef3c7 !important; 
+            color: #92400e !important; 
+            font-weight: bold; 
+            text-align: center; 
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .timing-badge-view { 
+            background: #e2e8f0 !important; 
+            color: #1e293b !important;
+            padding: 4px 8px; 
+            border-radius: 4px; 
+            font-weight: 600; 
+            font-size: 12px; 
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .instructions-box {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-left: 5px solid #2b6cb0 !important;
+            border-radius: 6px;
+            padding: 15px 20px;
+            margin-top: 20px;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .instructions-box h3 { margin-top: 0; color: #1a365d !important; font-size: 14px; text-transform: uppercase; }
+        .instructions-box ul { margin: 0; padding-left: 20px; font-size: 13px; color: #334155; }
+        .instructions-box li { margin-bottom: 6px; }
+
+        .doc-footer {
+            margin-top: 40px;
+            padding-top: 12px;
+            border-top: 1px solid #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .action-buttons { display: flex; gap: 10px; margin-bottom: 20px; }
+
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            body { background: white !important; padding: 0; }
+            #login-overlay, .form-card, .action-buttons, button { display: none !important; }
+            #output-container { display: block !important; box-shadow: none; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Login Modal -->
+<div id="login-overlay">
+    <div class="login-card">
+        <h3>Admin / Staff Login</h3>
+        <p style="font-size: 12px; color: #64748b;">Schedule Management Portal</p>
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button class="btn btn-generate" onclick="login()">Login</button>
+        <p id="login-error" style="color: red; font-size: 12px; margin-top: 10px; display: none;">Invalid credentials!</p>
+    </div>
+</div>
+
+<div class="container" id="main-app" style="display: none;">
+    
+    <div class="form-card">
+        <div class="app-header">
+            <h2>Clinic Schedule Generator</h2>
+            <button class="btn btn-logout" onclick="logout()">Logout</button>
+        </div>
+        
+        <div class="form-group">
+            <label for="schedule-date">Select Date:</label>
+            <input type="date" id="schedule-date">
+        </div>
+
+        <label>Doctor Duty Slots:</label>
+        <div id="doctors-list"></div>
+
+        <button class="btn btn-add" onclick="addDoctorRow()">+ Add Doctor Slot</button>
+
+        <div class="form-group">
+            <label for="instructions">General Instructions (One per line):</label>
+            <textarea id="instructions" rows="3">Filing Duty: Aman will manage filing tasks as assigned.
+Timings & Punctuality: All staff members must strictly report on time to their assigned locations.</textarea>
+        </div>
+
+        <button class="btn btn-generate" onclick="generateSchedule()">Generate Schedule Document</button>
+    </div>
+
+    <!-- Output View -->
+    <div class="action-buttons" id="action-bar" style="display: none;">
+        <button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+        <button class="btn" style="background: #475569;" onclick="editForm()">✏️ Edit Data</button>
+    </div>
+
+    <div id="output-container">
+        <div class="doc-header">
+            <h1>Clinic & Staff Duty Schedule</h1>
+            <div class="doc-date" id="display-date">Tuesday, August 4, 2026</div>
+        </div>
+
+        <table class="schedule-table">
+            <thead>
+                <tr>
+                    <th style="width: 25%;">Doctor Name</th>
+                    <th style="width: 23%;">Timing</th>
+                    <th style="width: 25%;">Assigned Staff</th>
+                    <th style="width: 27%;">Remarks / Location</th>
+                </tr>
+            </thead>
+            <tbody id="display-table-body"></tbody>
+        </table>
+
+        <div class="instructions-box">
+            <h3>General Staff Instructions</h3>
+            <ul id="display-instructions"></ul>
+            <p style="margin-top: 12px; font-style: italic; font-size: 12px; color: #475569;">
+                Note: Kindly ensure everyone follows all of these instructions properly. Thank you!
+            </p>
+        </div>
+
+        <div class="doc-footer">
+            <span>The Eye Center - Daily Staff Schedule</span>
+            <span>Page 1 of 1</span>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const DEFAULT_USER = "Sehar";
+    const DEFAULT_PASS = "Sehar@123";
+
+    function login() {
+        const u = document.getElementById('username').value;
+        const p = document.getElementById('password').value;
+
+        if (u === DEFAULT_USER && p === DEFAULT_PASS) {
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('main-app').style.display = 'block';
+            document.getElementById('login-error').style.display = 'none';
+        } else {
+            document.getElementById('login-error').style.display = 'block';
+        }
+    }
+
+    function logout() {
+        document.getElementById('login-overlay').style.display = 'flex';
+        document.getElementById('main-app').style.display = 'none';
+        document.getElementById('username').value = '';
+        document.getElementById('password').value = '';
+    }
+
+    const DOCTORS = [
+        "Dr. Ali Zia",
+        "Dr. Aisha Bokhari",
+        "Dr. Hina Nawaz",
+        "Dr. Shahab Ul Hasan",
+        "Dr. Saliha Naz",
+        "Dr. Muhammad Omer Hassan",
+        "Dr. Muhammad Saeed Iqbal",
+        "Dr. Uzma Naz",
+        "Dr. Zeeshan Kamil",
+        "Dr. Mahnaz Naveed Shah",
+        "Dr. UN / MNS"
+    ];
+
+    const TIMINGS = [
+        "09:00 AM - 12:00 PM",
+        "09:00 AM - 01:00 PM",
+        "12:00 PM - 03:00 PM",
+        "01:30 PM - 04:00 PM",
+        "02:00 PM - 05:00 PM",
+        "04:00 PM - 05:30 PM",
+        "05:30 PM - 06:30 PM",
+        "06:00 PM - 09:00 PM"
+    ];
+
+    const EMPLOYEES = ["Aman", "Azhar", "Riza", "Sehar"];
+
+    const REMARKS_LIST = [
+        "1st Floor OPD Clinic",
+        "2nd Floor OPD Clinic"
+    ];
+
+    let rowCounter = 0;
+
+    function addDoctorRow(defaultDoc = "", defaultTime = "", defaultStaff = [], defaultRemark = "") {
+        rowCounter++;
+        const list = document.getElementById('doctors-list');
+        const row = document.createElement('div');
+        row.className = 'doctor-row';
+
+        let docOptions = `<option value="">-- Select Doctor --</option>`;
+        DOCTORS.forEach(d => {
+            const sel = (d === defaultDoc) ? "selected" : "";
+            docOptions += `<option value="${d}" ${sel}>${d}</option>`;
+        });
+
+        let isStandardTime = TIMINGS.includes(defaultTime);
+        let timeOptions = `<option value="">-- Select Standard Timing --</option>`;
+        TIMINGS.forEach(t => {
+            const sel = (t === defaultTime) ? "selected" : "";
+            timeOptions += `<option value="${t}" ${sel}>${t}</option>`;
+        });
+
+        let staffBoxes = `<div class="checkbox-group">`;
+        EMPLOYEES.forEach(emp => {
+            const checked = defaultStaff.includes(emp) ? "checked" : "";
+            staffBoxes += `<label><input type="checkbox" value="${emp}" class="staff-check-${rowCounter}" ${checked}> ${emp}</label>`;
+        });
+        staffBoxes += `</div>`;
+
+        let remarkOptions = `<option value="">-- Select Location/Remark --</option>`;
+        REMARKS_LIST.forEach(r => {
+            const sel = (r === defaultRemark) ? "selected" : "";
+            remarkOptions += `<option value="${r}" ${sel}>${r}</option>`;
+        });
+
+        const customTimeVal = isStandardTime ? "" : defaultTime;
+
+        row.innerHTML = `
+            <div><select class="doc-name">${docOptions}</select></div>
+            <div>
+                <select class="doc-time">${timeOptions}</select>
+                <input type="text" class="custom-time" placeholder="Or Custom Timing" value="${customTimeVal}" style="margin-top: 5px; font-size: 12px;">
+            </div>
+            <div>${staffBoxes}</div>
+            <div><select class="doc-remarks">${remarkOptions}</select></div>
+            <button class="btn btn-danger" onclick="removeRow(this)">&times;</button>
+        `;
+
+        list.appendChild(row);
+    }
+
+    function removeRow(btn) { btn.parentElement.remove(); }
+
+    function formatDate(dateStr) {
+        if(!dateStr) return '';
+        const date = new Date(dateStr);
+        return date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    }
+
+    function generateSchedule() {
+        const dateVal = document.getElementById('schedule-date').value;
+        document.getElementById('display-date').innerText = formatDate(dateVal);
+
+        const rows = document.querySelectorAll('.doctor-row');
+        const tbody = document.getElementById('display-table-body');
+        tbody.innerHTML = '';
+
+        let addedBreak = false;
+
+        rows.forEach((row, index) => {
+            const name = row.querySelector('.doc-name').value;
+            const selectTime = row.querySelector('.doc-time').value;
+            const customTime = row.querySelector('.custom-time').value.trim();
+            const remark = row.querySelector('.doc-remarks').value;
+
+            // Custom Timing ko priority milegi agar wo bhari gayi ho
+            const finalTime = customTime !== "" ? customTime : selectTime;
+
+            const checkedStaff = [];
+            row.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => { checkedStaff.push(cb.value); });
+            const staffStr = checkedStaff.join(', ');
+
+            if(!addedBreak && (finalTime.includes('01:') || finalTime.includes('02:') || finalTime.includes('03:') || finalTime.includes('1:')) && index > 0) {
+                const breakTr = document.createElement('tr');
+                breakTr.className = 'break-row-bg';
+                breakTr.innerHTML = `
+                    <td colspan="2">LUNCH & PRAYER BREAK</td>
+                    <td colspan="2">12:00 PM - 01:00 PM</td>
+                `;
+                tbody.appendChild(breakTr);
+                addedBreak = true;
+            }
+
+            if(name || finalTime) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-weight: 600;">${name}</td>
+                    <td><span class="timing-badge-view">${finalTime}</span></td>
+                    <td>${staffStr || 'N/A'}</td>
+                    <td>${remark}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        });
+
+        const instructionsText = document.getElementById('instructions').value;
+        const ul = document.getElementById('display-instructions');
+        ul.innerHTML = '';
+        instructionsText.split('\n').forEach(line => {
+            if(line.trim()) {
+                const li = document.createElement('li');
+                li.innerHTML = line.trim();
+                ul.appendChild(li);
+            }
+        });
+
+        document.getElementById('output-container').style.display = 'block';
+        document.getElementById('action-bar').style.display = 'flex';
+        document.getElementById('output-container').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function editForm() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+    window.onload = function() {
+        // Aaj ki date auto-select karne ke liye
+        document.getElementById('schedule-date').valueAsDate = new Date();
+
+        addDoctorRow("Dr. Ali Zia", "09:00 AM - 12:00 PM", ["Aman", "Azhar", "Riza"], "1st Floor OPD Clinic");
+        addDoctorRow("Dr. Aisha Bokhari", "01:30 PM - 04:00 PM", ["Azhar", "Riza"], "1st Floor OPD Clinic");
+        addDoctorRow("Dr. Shahab Ul Hasan", "05:30 PM - 06:30 PM", ["Azhar", "Aman"], "2nd Floor OPD Clinic");
+    };
+</script>
+
+</body>
+</html>
